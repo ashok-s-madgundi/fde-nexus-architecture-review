@@ -10,6 +10,17 @@ This document records architecture decisions for the proposed Nexus Skills Layer
 
 **Decision:** Nexus Command selects the workflow and specialist agent first, then resolves compatible skill IDs. The platform adapter loads the instructions into the selected agent context, and the selected agent performs the work.
 
+Execution sequence:
+
+1. Resolve workflow or ad hoc task.
+2. Select responsible agent.
+3. Prepare agent context.
+4. Resolve compatible skills.
+5. Validate dependencies and controls.
+6. Load skill instructions.
+7. Execute through the selected agent.
+8. Validate skill output, agent deliverable, and workflow completion separately.
+
 **Evidence**
 
 - `scripts/nexus_orchestrator.py` selects agents from workflow steps and `integrations/agent-selection.yaml`.

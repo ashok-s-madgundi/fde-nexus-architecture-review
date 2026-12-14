@@ -182,6 +182,11 @@ Test:
 - Skill success with workflow task blocked.
 - Independent workflow, skill, and approval statuses.
 
+- Agent selection occurs before skill resolution.
+- Required skill fallback is never silent.
+- Optional skill skip/failure behavior is explicit.
+- Skill success does not imply agent deliverable or workflow success.
+
 ### Execution evidence
 
 Test:
@@ -287,8 +292,17 @@ One proof workflow must demonstrate:
 - Output validation.
 - Evidence recording.
 - Context/state update.
+- Durable context update is tested separately from runtime state recording.
 - Approval enforcement.
 - Resume after failure or approval block.
+
+Add explicit test cases:
+
+- Skill output validation succeeds but agent deliverable validation fails.
+- Skill output validation succeeds while approval remains pending.
+- Skill output validation succeeds but another workflow dependency is incomplete.
+- Workflow completion is not declared merely because all skills succeeded.
+- Each validation level records and returns its own result.
 
 ### Backward compatibility acceptance
 

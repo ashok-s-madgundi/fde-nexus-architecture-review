@@ -47,31 +47,38 @@ The current runner:
 
 The proposed lifecycle is:
 
-1. Skill discovery.
-2. Skill selection.
-3. Skill compatibility checking.
-4. Dependency resolution.
-5. Skill instruction loading.
-6. Context preparation.
-7. Agent execution.
-8. Output validation.
-9. Evidence recording.
-10. Context/state update.
+1. Workflow resolution.
+2. Agent selection.
+3. Agent context preparation.
+4. Skill resolution.
+5. Skill compatibility validation.
+6. Dependency resolution.
+7. Skill instruction loading.
+8. Agent execution.
+9. Skill output validation.
+10. Agent deliverable validation.
+11. Evidence and runtime state recording.
+12. Workflow completion evaluation.
+
+Automatic skill discovery occurs only after agent selection and only for ad hoc
+tasks or workflow steps without explicit skill references.
 
 ## 4. Stage design
 
 | Stage | Responsible component | Inputs | Outputs | Failure conditions | Recovery |
 |---|---|---|---|---|---|
-| 1. Skill discovery | Nexus Command / skill resolver | Objective, workflow step, agent ID, skill registry | Candidate skill IDs | Registry unavailable, ambiguous intent | Return bounded fallback or block |
-| 2. Skill selection | Nexus Command | Candidates, workflow context, agent compatibility | Selected skill IDs and versions | No compatible skill, multiple incompatible candidates | Use agent-only mode or request clarification |
-| 3. Compatibility check | Skill resolver / agent registry | Agent ID, skill metadata | Compatibility result | Agent incompatible or prohibited | Reject skill; preserve agent-only behavior |
-| 4. Dependency resolution | Skill resolver | Skill metadata, dependency graph | Ordered dependency list | Missing dependency, circular dependency | Block and record explicit error |
-| 5. Instruction loading | Platform adapter | `SKILL.md`, metadata, references, templates | Loaded skill context | Invalid metadata, missing file, unsafe reference | Block or use fallback only if optional |
-| 6. Context preparation | Nexus Command / runtime | Project context, handoff, inputs, skill context | Prepared execution context | Missing required input, secret/customer data detected | Block and request correction |
-| 7. Agent execution | Selected agent / platform adapter | Agent, skill context, handoff | Skill or agent output | Adapter failure, platform unavailable, timeout | Retry according to policy or block |
-| 8. Output validation | Orchestrator / validator | Adapter output, skill contract | Accepted or rejected output | Invalid JSON, missing deliverables, criteria unmet | Retry or mark failed |
-| 9. Evidence recording | Runtime | Task ID, skill ID/version, status, outputs, acceptance | State/log/handoff evidence | State write failure | Preserve in memory and return explicit error |
-| 10. Context/state update | Context manager / runtime | Accepted output, project context | Updated state/project context | Conflict or write failure | Preserve prior state and escalate |
+| 1. Workflow resolution | Nexus Command / workflow engine | Objective, project context | Applicable workflow or ad hoc task | Workflow unavailable or ambiguous | Request clarification or block |
+| 2. Agent selection | Nexus Command / agent registry | Workflow step or task | Responsible selected agent | No compatible agent | Block or request clarification |
+| 3. Agent context preparation | Nexus Command / runtime | Selected agent, project context, workflow step, inputs | Prepared agent context | Missing required input or unsafe context | Block or request correction |
+| 4. Skill resolution | Nexus Command / skill resolver | Selected agent, workflow skill references or discovery scope | Selected skill IDs and versions | Registry unavailable, ambiguous, or incompatible | Block required skills; skip optional skills and record |
+| 5. Compatibility validation | Skill resolver / agent registry | Selected agent, skill metadata | Compatibility result | Agent incompatible or prohibited | Block required; skip optional and record |
+| 6. Dependency resolution | Skill resolver | Skill metadata, dependency graph | Ordered dependency list | Missing dependency, circular dependency | Block required; apply explicit optional fallback |
+| 7. Instruction loading | Platform adapter | `SKILL.md`, metadata, references, templates | Loaded skill context | Invalid metadata, missing file, unsafe reference | Block required; skip optional before execution |
+| 8. Agent execution | Selected agent / platform adapter | Agent context, loaded skill context, handoff | Skill output and proposed agent deliverable | Adapter failure, platform unavailable, timeout | Retry or fail/block according to workflow policy |
+| 9. Skill output validation | Orchestrator / skill contract | Skill output | Accepted or rejected skill output | Invalid contract or missing evidence | Retry or fail/block; never mark success |
+| 10. Agent deliverable validation | Responsible agent / reviewers | Agent deliverable, role/task requirements | Accepted or rejected agent deliverable | Role/task requirements unmet | Reject deliverable; request correction |
+| 11. Evidence and runtime state recording | Runtime | Task, skill, handoff, validation, outputs | Runtime state and audit evidence | State write failure | Preserve prior state and report explicit error |
+| 12. Workflow completion evaluation | Workflow/orchestration layer | Workflow outputs, dependencies, approvals | Workflow completion or blocked status | Missing dependency or approval | Keep workflow blocked and record evidence |
 
 ### Cross-agent skill dependencies
 
@@ -194,6 +201,11 @@ Permitted skill execution statuses:
 - `skipped`
 - `blocked`
 - `failed`
+
+`applied_and_validated` means that the selected skill was loaded and executed,
+its skill output was produced, and that output passed the skill-specific contract
+and validation requirements. It does not mean that the agent deliverable was
+accepted, the workflow task succeeded, or any approval was satisfied.
 
 Permitted approval statuses:
 
@@ -370,19 +382,22 @@ Existing state files without these fields remain valid.
 
 ### Missing skill registry
 
-- If no skills are requested, continue agent-only mode.
+- If no skill is requested, existing agent-only execution may continue.
 - If a required skill is requested, block and report missing registry.
+- If an optional skill is requested and cannot be resolved because the registry
+  is unavailable, skip and record only if an explicit fallback policy permits;
+  otherwise block or preserve agent-only execution according to the workflow
+  contract.
 
 ### Missing skill metadata or `SKILL.md`
 
-- Block required skill.
-- Preserve existing agent-only behavior for optional skill.
-- Record error and unresolved dependency.
-
-For an optional skill that has not started execution, missing instructions may
-produce `skipped`. For an optional skill that started and then lost instruction
-access, execution must be `failed` or `blocked`; fallback is permitted only when
-explicitly allowed and its evidence is recorded.
+- A required skill with missing metadata or instructions blocks and records an
+  explicit error.
+- An optional skill that has not started execution may be skipped and recorded
+  only when the workflow or skill contract permits continuation.
+- An optional skill that started execution and later loses instruction access
+  must be `failed` or `blocked`; it must not silently become successful.
+- Any fallback must be explicit, permitted, governable, and evidence-bearing.
 
 ### Incompatible agent
 
@@ -392,8 +407,9 @@ explicitly allowed and its evidence is recorded.
 
 ### Invalid output
 
-- Retry according to policy.
-- Mark failed if retries exhaust.
+- Reject the output and do not mark the skill as successfully applied.
+- Required skill: fail or block according to workflow policy.
+- Optional skill: record explicit failure; fallback only if explicitly permitted.
 - Preserve state and evidence.
 
 ### Approval required
