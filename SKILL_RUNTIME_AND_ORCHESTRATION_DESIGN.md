@@ -159,7 +159,7 @@ Nexus Command behavior:
 - No explicit skills: use existing agent behavior or permitted discovery.
 - Explicit skills: execute only the explicit set subject to dependency and
   compatibility resolution.
-- Skill unavailable: block required skills; skip optional skills and record.
+- Skill unavailable: block required skills and record the reason; skip optional skills and record only when workflow continuation is permitted; otherwise block the relevant step and record the reason.
 - Agent incompatible: block required skills; skip optional skills and record only when workflow continuation is permitted.
 - Discovery ambiguity or low confidence: use no skill or request clarification.
 
