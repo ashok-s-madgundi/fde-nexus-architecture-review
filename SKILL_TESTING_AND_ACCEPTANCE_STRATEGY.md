@@ -187,6 +187,30 @@ Test:
 - Optional skill skip/failure behavior is explicit.
 - Skill success does not imply agent deliverable or workflow success.
 
+### Required/optional fallback acceptance scenarios
+
+Test every fallback-policy row:
+
+| Situation | Required skill test | Optional skill test |
+|---|---|---|
+| Unavailable before execution | Block and record; no agent-only fallback | Skip and record only if continuation is permitted |
+| Incompatible with selected agent | Block and record | Skip and record only if continuation is permitted |
+| Instructions missing before execution | Block and record | Skip and record only if continuation is permitted |
+| Execution fails after starting | Fail/block by workflow policy; no silent agent-only fallback | Record failure; fallback only when explicit permission exists |
+| Output violates contract | Reject and fail/block or required-workflow path | Reject and record; fallback only when explicit permission exists |
+| Approval pending | Block at the authoritative approval gate | Block at the authoritative approval gate |
+
+Additional negative tests:
+
+- A required skill is unavailable but agent-only execution is attempted.
+- An optional skill fails after starting and is incorrectly converted to success.
+- An optional skill fails but fallback is used without explicit permission.
+- Invalid optional-skill output is recorded as `applied_and_validated`.
+- An optional skill is skipped while workflow continuation is not permitted.
+- Fallback evidence omits the reason or authorization.
+- Agent-only execution is blocked by a required skill reference or allowed without
+  any explicit skill requirement.
+
 ### Execution evidence
 
 Test:

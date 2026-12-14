@@ -70,12 +70,12 @@ tasks or workflow steps without explicit skill references.
 | 1. Workflow resolution | Nexus Command / workflow engine | Objective, project context | Applicable workflow or ad hoc task | Workflow unavailable or ambiguous | Request clarification or block |
 | 2. Agent selection | Nexus Command / agent registry | Workflow step or task | Responsible selected agent | No compatible agent | Block or request clarification |
 | 3. Agent context preparation | Nexus Command / runtime | Selected agent, project context, workflow step, inputs | Prepared agent context | Missing required input or unsafe context | Block or request correction |
-| 4. Skill resolution | Nexus Command / skill resolver | Selected agent, workflow skill references or discovery scope | Selected skill IDs and versions | Registry unavailable, ambiguous, or incompatible | Block required skills; skip optional skills and record |
-| 5. Compatibility validation | Skill resolver / agent registry | Selected agent, skill metadata | Compatibility result | Agent incompatible or prohibited | Block required; skip optional and record |
-| 6. Dependency resolution | Skill resolver | Skill metadata, dependency graph | Ordered dependency list | Missing dependency, circular dependency | Block required; apply explicit optional fallback |
-| 7. Instruction loading | Platform adapter | `SKILL.md`, metadata, references, templates | Loaded skill context | Invalid metadata, missing file, unsafe reference | Block required; skip optional before execution |
-| 8. Agent execution | Selected agent / platform adapter | Agent context, loaded skill context, handoff | Skill output and proposed agent deliverable | Adapter failure, platform unavailable, timeout | Retry or fail/block according to workflow policy |
-| 9. Skill output validation | Orchestrator / skill contract | Skill output | Accepted or rejected skill output | Invalid contract or missing evidence | Retry or fail/block; never mark success |
+| 4. Skill resolution | Nexus Command / skill resolver | Selected agent, workflow skill references or discovery scope | Selected skill IDs and versions | Registry unavailable, ambiguous, or incompatible | Required skill: block and record. Optional skill: skip and record only if workflow continuation is permitted |
+| 5. Compatibility validation | Skill resolver / agent registry | Selected agent, skill metadata | Compatibility result | Agent incompatible or prohibited | Required skill: block and record. Optional skill: skip and record only if workflow continuation is permitted |
+| 6. Dependency resolution | Skill resolver | Skill metadata, dependency graph | Ordered dependency list | Missing dependency, circular dependency | Required dependency: block and record. Optional dependency: use explicit optional-dependency fallback policy, if permitted |
+| 7. Instruction loading | Platform adapter | `SKILL.md`, metadata, references, templates | Loaded skill context | Invalid metadata, missing file, unsafe reference | Required skill: block and record. Optional skill not started: skip and record only if workflow continuation is permitted |
+| 8. Agent execution | Selected agent / platform adapter | Agent context, loaded skill context, handoff | Skill output and proposed agent deliverable | Adapter failure, platform unavailable, timeout | Required skill: fail/block according to workflow policy. Optional skill: record failure; fallback only when explicitly permitted |
+| 9. Skill output validation | Orchestrator / skill contract | Skill output | Accepted or rejected skill output | Invalid contract or missing evidence | Reject output; required skill: fail/block. Optional skill: fallback only when explicitly permitted |
 | 10. Agent deliverable validation | Responsible agent / reviewers | Agent deliverable, role/task requirements | Accepted or rejected agent deliverable | Role/task requirements unmet | Reject deliverable; request correction |
 | 11. Evidence and runtime state recording | Runtime | Task, skill, handoff, validation, outputs | Runtime state and audit evidence | State write failure | Preserve prior state and report explicit error |
 | 12. Workflow completion evaluation | Workflow/orchestration layer | Workflow outputs, dependencies, approvals | Workflow completion or blocked status | Missing dependency or approval | Keep workflow blocked and record evidence |
@@ -160,7 +160,7 @@ Nexus Command behavior:
 - Explicit skills: execute only the explicit set subject to dependency and
   compatibility resolution.
 - Skill unavailable: block required skills; skip optional skills and record.
-- Agent incompatible: block or skip according to required/optional semantics.
+- Agent incompatible: block required skills; skip optional skills and record only when workflow continuation is permitted.
 - Discovery ambiguity or low confidence: use no skill or request clarification.
 
 Discovery never overrides workflow authority.
@@ -383,11 +383,10 @@ Existing state files without these fields remain valid.
 ### Missing skill registry
 
 - If no skill is requested, existing agent-only execution may continue.
-- If a required skill is requested, block and report missing registry.
-- If an optional skill is requested and cannot be resolved because the registry
-  is unavailable, skip and record only if an explicit fallback policy permits;
-  otherwise block or preserve agent-only execution according to the workflow
-  contract.
+- If a required skill is requested, block the relevant step and record the missing registry.
+- If an optional skill is requested and cannot be resolved because the registry is
+  unavailable, skip and record only when workflow continuation is permitted.
+- A missing registry must never silently convert a required skill into agent-only execution.
 
 ### Missing skill metadata or `SKILL.md`
 
@@ -402,8 +401,19 @@ Existing state files without these fields remain valid.
 ### Incompatible agent
 
 - Reject the skill.
-- Preserve workflow step.
-- Escalate or use existing agent instructions.
+- A required skill: block the relevant step and record the incompatibility.
+- An optional skill: skip and record only when workflow continuation is permitted.
+- No silent agent-only bypass of an explicit required skill.
+
+### Required skill instruction missing
+
+- Block execution and record the missing or unloadable instruction.
+- Do not allow agent-only execution as an implicit fallback.
+
+### Optional skill instruction missing before execution
+
+- Skip and record only when workflow continuation is permitted.
+- If continuation is not permitted, block the workflow step.
 
 ### Invalid output
 
@@ -411,6 +421,17 @@ Existing state files without these fields remain valid.
 - Required skill: fail or block according to workflow policy.
 - Optional skill: record explicit failure; fallback only if explicitly permitted.
 - Preserve state and evidence.
+
+### Execution failure after execution starts
+
+- Record the failure and preserve attempt evidence.
+- Required skill: fail or block according to workflow policy. Do not silently
+  switch to agent-only execution.
+- Optional skill: record the failure and use fallback only when an explicit
+  workflow or skill contract permits it. The fallback decision and resulting
+  evidence must be recorded.
+- An execution failure must never be rewritten as a skip or as
+  `applied_and_validated`.
 
 ### Approval required
 
