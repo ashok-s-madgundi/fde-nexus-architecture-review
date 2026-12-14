@@ -211,6 +211,66 @@ Additional negative tests:
 - Agent-only execution is blocked by a required skill reference or allowed without
   any explicit skill requirement.
 
+### Additional fallback acceptance scenarios
+
+1. **Required skill unavailable**
+   - A required skill is declared in workflow YAML.
+   - The skill registry entry is unavailable.
+   - The relevant step blocks and records the reason.
+   - Agent-only execution is not used.
+
+2. **Optional skill unavailable with continuation permitted**
+   - An optional skill is unavailable.
+   - Workflow continuation is permitted.
+   - The skill is skipped and the skip reason is recorded.
+
+3. **Optional skill unavailable with continuation prohibited**
+   - An optional skill is unavailable.
+   - Workflow continuation is prohibited.
+   - The relevant step blocks.
+
+4. **Required skill incompatible**
+   - The selected agent is incompatible with a required skill.
+   - The step blocks or follows an explicitly supported reassignment process.
+   - Agent-only fallback is not used.
+
+5. **Optional skill incompatible**
+   - Test continuation permitted: skip and record.
+   - Test continuation prohibited: block and record.
+
+6. **Missing required instructions**
+   - Required `SKILL.md` or metadata cannot load.
+   - The relevant step blocks and records the reason.
+
+7. **Missing optional instructions**
+   - Test continuation permitted: skip and record.
+   - Test continuation prohibited: block and record.
+
+8. **Optional skill execution failure**
+   - Execution starts and fails.
+   - The failure is recorded.
+   - The result is not converted into a successful skip.
+
+9. **Explicit fallback authorization**
+   - Optional execution fails.
+   - With explicit fallback permission: record failure and permitted fallback.
+   - Without explicit fallback permission: fallback is rejected or the step follows
+     the workflow failure policy.
+
+10. **Invalid optional skill output**
+   - Output violates the skill contract.
+   - Output is rejected.
+   - Validation failure is recorded.
+   - Output is never counted as `applied_and_validated`.
+
+11. **Agent-only execution**
+   - Workflow step has no explicit skill reference or requirement.
+   - Existing agent-only execution succeeds normally.
+
+12. **Evidence traceability**
+   - Skip, block, reassignment, failure and fallback decisions preserve reason,
+   skill ID/version, agent, task/step ID and relevant evidence.
+
 ### Execution evidence
 
 Test:
